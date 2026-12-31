@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0+
+/* Am Geraet gemessen (30.12.2026): Der Netzwerkchip der DS212+ hat Adresse 1, nicht 8. */
+&ethphy0 {
+	reg = <1>;
+};

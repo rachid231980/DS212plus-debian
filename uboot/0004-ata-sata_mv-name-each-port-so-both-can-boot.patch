@@ -1,0 +1,20 @@
+ata: sata_mv: give each port its own block device name
+
+Both ports were called "<controller>.blk". The boot device is looked up by
+that name, so it always ended up at the first port and the second drive
+could never be booted, for example after the first one failed.
+
+--- a/drivers/ata/sata_mv.c
++++ b/drivers/ata/sata_mv.c
+@@ -1080,7 +1080,10 @@
+ 		       CONFIG_SYS_SATA_MAX_DEVICE);
+ 
+ 	for (i = 0; i < nr_ports; i++) {
+-		ret = blk_create_devicef(dev, "sata_mv_blk", "blk",
++		char name[10];
++
++		snprintf(name, sizeof(name), "p%d.blk", i);
++		ret = blk_create_devicef(dev, "sata_mv_blk", name,
+ 					 UCLASS_AHCI, -1, DEFAULT_BLKSZ,
+ 					 0, &blk);
+ 		if (ret) {

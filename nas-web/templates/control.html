@@ -1,0 +1,66 @@
+{{define "content"}}
+<div id="live">
+{{with .Problems}}<ul class="problems">{{range .}}<li>{{template "icon" "alert"}}<span>{{.}}</span></li>{{end}}</ul>{{end}}
+<div class="bento">
+  <section class="card hero">
+    <div class="legend"><h2>Temperatur der Platten</h2>{{range .Temps}}<p class="t{{.Bay}}"><i></i>Platte {{.Bay}} <strong>{{.Now}}</strong></p>{{end}}</div>
+    {{if and .Enough .Temps}}
+    <div class="plot">
+      <svg class="chart" viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label="Temperaturverlauf, letzte {{.Wide}}">
+        <line class="limit" x1="0" x2="1000" y1="{{.FullY}}" y2="{{.FullY}}"/>
+        {{range .Temps}}{{$bay := .Bay}}{{range .Lines}}<polyline class="t{{$bay}}" points="{{.}}"/>{{end}}{{end}}
+      </svg>
+      <span class="top">61 °C, NAS schaltet ab</span><span class="full">49 °C, Lüfter voll</span><span class="low">20 °C</span>
+    </div>
+    <p class="axis"><span>vor {{.Wide}}</span><span>vor {{.Half}}</span><span>jetzt</span></p>
+    {{else}}<p class="muted wait">Der Verlauf beginnt nach etwa 15 Minuten.</p>{{end}}
+  </section>
+
+  <section class="card">
+    <h2>Speicher</h2>
+    <p class="big">{{size .Disk.Free}} <small>frei</small></p>
+    <progress max="100" value="{{.Disk.Percent}}" aria-label="Speicher belegt"></progress>
+    <p class="muted">{{size .Disk.Used}} von {{size .Disk.Total}} belegt</p>
+  </section>
+  <section class="card">
+    <h2>Lüfter</h2>
+    {{if .Fan}}<p class="big">Stufe {{.Fan.Level}} <small>von {{.Fan.Max}}</small></p>
+    <progress max="{{.Fan.Max}}" value="{{.Fan.Level}}" aria-label="Lüfterstufe"></progress>
+    <p class="muted">{{if eq .FanResult "ja"}}Test bestanden{{else if eq .FanResult "nein"}}<a href="/system#luefter">Test wiederholen</a>{{else}}<a href="/system#luefter">Lüfter testen</a>{{end}}</p>
+    {{else}}<p class="big">–</p><p class="muted">Nicht gefunden</p>{{end}}
+  </section>
+  <section class="card">
+    <h2>Netzwerk</h2>
+    <p class="big">{{.Net}} <small>MB/s</small></p>
+    {{if .Enough}}<svg class="chart small" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">{{range .NetLine}}<polyline points="{{.}}"/>{{end}}</svg>
+    <p class="muted">{{.Wide}}, Spitze {{.NetMax}} MB/s</p>{{end}}
+  </section>
+  <section class="card">
+    <h2>Prozessor</h2>
+    <p class="big">{{.CPU}} %</p>
+    {{if .Enough}}<svg class="chart small" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">{{range .CPULine}}<polyline points="{{.}}"/>{{end}}</svg>{{end}}
+    <p class="muted">Arbeitsspeicher {{.RAM.Percent}} % belegt</p>
+  </section>
+
+  <section class="card wide-card">
+    <h2>Festplatten</h2>
+    <ul class="drives">
+      {{range .Drives}}
+      <li><div><strong>{{.Place}}</strong><span class="muted">{{if .Model}}{{.Model}}{{else}}{{.Device}}{{end}}</span></div>
+        <div><span{{if or .Hot .BadSectors (eq .Status "FEHLER")}} class="alarm"{{end}}>{{if eq .Status "FEHLER"}}Fehler, Daten sichern{{else if .Hot}}zu warm{{else if and .USB (eq .Status "unbekannt")}}Werte über USB nicht lesbar{{else}}{{.Status}}{{end}}</span>
+        <span class="muted">{{.Age}}{{if .BadSectors}}{{if .Age}}, {{end}}{{.BadSectors}} defekte Sektoren{{end}}</span></div>
+        <strong class="deg">{{if .Temp}}{{.Temp}} °C{{end}}</strong></li>
+      {{else}}<li class="muted">Keine Festplatte gefunden.</li>{{end}}
+      {{range .Raids}}<li><div><strong>{{.Title}}</strong><span class="muted">{{.Name}}{{if .Bad}}, kein voller Schutz{{else if eq .Level "1"}}, beide Platten tragen dieselben Daten{{end}}</span></div><div><span{{if .Bad}} class="alarm"{{end}}>{{.Text}}</span></div><strong class="deg"></strong></li>{{end}}
+      {{range .Stores}}<li><div><strong>{{.Name}}</strong><span class="muted">Externer Speicher, nicht gespiegelt</span></div><div><span>{{if .Away}}{{.Text}}{{else}}{{size .Disk.Free}} frei{{end}}</span>{{if not .Away}}<span class="muted">von {{size .Disk.Total}}</span>{{end}}</div><strong class="deg"></strong></li>{{end}}
+    </ul>
+  </section>
+  <section class="card wide-card">
+    <h2>Zuletzt passiert</h2>
+    <ul class="events">{{range .Events}}<li><time>{{.At.Format "02.01. 15:04"}}</time><span>{{.Text}}</span></li>{{else}}<li class="muted">Seit dem Start noch nichts.</li>{{end}}</ul>
+  </section>
+</div>
+<p class="muted" id="stand">Stand {{.At}} Uhr · läuft seit {{.Uptime}}</p>
+</div>
+<script src="/static/live.js" defer></script>
+{{end}}

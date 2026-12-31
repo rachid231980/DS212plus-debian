@@ -1,0 +1,18 @@
+spi: kirkwood: read the transmit buffer one byte at a time
+
+The buffer pointer advances by one byte, so it is unaligned most of the time.
+Loading a full word through it raises a data abort on ARMv5 when a previous
+boot stage left the alignment check (SCTLR.A) enabled, as the original
+Synology U-Boot 1.1.4 does. Only the lowest byte is used anyway.
+
+--- a/drivers/spi/kirkwood_spi.c
++++ b/drivers/spi/kirkwood_spi.c
+@@ -65,7 +65,7 @@
+ 
+ 		/* Shift data so it's msb-justified */
+ 		if (dout)
+-			tmpdout = *(u32 *)dout & 0xff;
++			tmpdout = *(const u8 *)dout;
+ 
+ 		clrbits_le32(&reg->irq_cause, KWSPI_SMEMRDIRQ);
+ 		writel(tmpdout, &reg->dout);	/* Write the data out */

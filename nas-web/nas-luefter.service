@@ -1,0 +1,12 @@
+[Unit]
+Description=Luefterregelung der DS212+
+
+[Service]
+ExecStart=/usr/local/bin/nas-web -luefter
+# Laeuft auch nach einem Absturz: ohne Regelung dreht der Luefter voll.
+ExecStopPost=/usr/local/bin/nas-web -luefter-voll
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

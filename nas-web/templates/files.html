@@ -1,0 +1,131 @@
+{{define "content"}}
+{{if and .Store .Store.Away}}{{template "store" .Store}}{{else}}<div class="title{{if .Cols}} with-cols{{end}}">
+  <div class="path">{{if ne .Path "."}}<a href="/dateien">Alle Dateien</a><span aria-hidden="true">/</span>{{range .Crumbs}}<a href="/dateien?pfad={{.Path}}">{{.Name}}</a><span aria-hidden="true">/</span>{{end}}{{end}}<h1>{{.Name}}</h1></div>
+  <form action="/dateien" role="search" id="find">
+    <input type="hidden" name="pfad" value="{{.Path}}">
+    <input type="search" name="suche" value="{{.Find}}" placeholder="Suchen" aria-label="In „{{.Name}}“ und Unterordnern suchen" enterkeyhint="search" autocomplete="off">
+  </form>
+  <button class="quiet" id="new-folder">{{template "icon" "plus"}}Neuer Ordner</button>
+  <form method="post" action="/upload?pfad={{.Path}}" enctype="multipart/form-data" id="upload">
+    <label class="button">{{template "icon" "upload"}}Hochladen<input type="file" name="datei" multiple></label>
+  </form>
+  {{if or .Info .Store}}<div class="info"><span role="status">{{.Info}}</span>{{if and .Entries (not .Tiles)}}{{template "select"}}{{end}}{{if .Find}} <a href="/dateien?pfad={{.Path}}">Suche beenden</a>{{end}}{{with .Store}} <span>Externe USB-Platte: {{size .Disk.Free}} frei, nicht gespiegelt</span> <form method="post" action="/speicher"><input type="hidden" name="name" value="{{.Name}}"><button name="aktion" value="trennen" class="quiet">{{template "icon" "usb"}}Sicher entfernen</button></form><button type="button" class="plain" popovertarget="vergessen">Nicht mehr verwenden</button>{{end}}</div>{{end}}
+  {{if and .Cols .Entries}}<div class="cols" role="group" aria-label="Sortieren nach">{{range .Cols}}<a class="{{.ID}}" href="{{$.Link .Next 0}}"{{if .Active}} aria-current="true"{{end}}>{{.Name}}{{if .Active}}<span aria-hidden="true">{{if .Desc}}▼{{else}}▲{{end}}</span><span class="sr">{{if .Desc}}absteigend{{else}}aufsteigend{{end}}</span>{{end}}</a>{{end}}</div>{{end}}
+</div>
+{{with .Store}}{{template "store" .}}{{end}}
+<div class="card" id="progress" role="status" hidden><progress max="100" value="0" aria-label="Fortschritt"></progress><p></p></div>
+
+{{if .Tiles}}<ul class="entries">
+  {{range .Tiles}}<li class="folder{{if .Away}} away{{end}}">
+    <a href="/dateien?pfad={{.Path}}">{{template "look" .Look}}<span class="name">{{.Name}}</span>{{if .USB}}{{template "usb-mark" .Away}}{{end}}
+      <small>{{.Count}}{{if .Shared}} · für {{.Shared}}{{end}}{{if .TV}} · am Fernseher{{end}}</small></a>
+    {{if not .Away}}{{template "more" .}}{{end}}
+  </li>
+  {{end}}
+</ul>{{end}}
+{{if and .Tiles .Entries}}<div class="loose"><h2>Einzelne Dateien</h2>{{template "select"}}</div>{{end}}
+{{if .Entries}}<ul class="list">
+  {{range .Entries}}<li>{{if not (or .USB .Shared)}}<label class="tick"><input type="checkbox" name="pfad" value="{{.Path}}" form="bulk" aria-label="{{.Name}} auswählen" autocomplete="off"></label>{{end}}<a href="{{if .Dir}}/dateien?pfad={{.Path}}{{else}}/download?pfad={{.Path}}{{if .Image}}&amp;ansehen{{end}}{{end}}" title="{{.Name}}">{{if .Dir}}{{template "look" .Look}}{{else}}{{template "icon" .Icon}}{{end}}<span class="name"><span>{{.Name}}</span>{{if .USB}}{{template "usb-mark" .Away}}{{end}}{{if eq .TV "an"}}<span class="mark" title="Am Fernseher zu sehen">{{template "icon" "tv"}}<span class="sr">am Fernseher</span></span>{{end}}{{if .In}}<small>{{.In}}</small>{{end}}</span><span class="datum">{{.Date}}<i> {{.Time}}</i></span><span class="typ">{{if .Dir}}Ordner{{else}}{{.Type}}{{end}}</span><span class="groesse">{{if not .Dir}}{{size .Size}}{{end}}</span></a>{{if not .Away}}<a class="get" href="/{{if .Dir}}zip{{else}}download{{end}}?pfad={{.Path}}" title="{{if .Dir}}Als ZIP herunterladen{{else}}Herunterladen{{end}}" aria-label="{{.Name}} herunterladen">{{template "icon" "download"}}</a>{{end}}{{template "more" .}}</li>
+  {{end}}
+</ul>
+{{if or .Prev .Next}}<p class="pages">{{if .Prev}}<a href="{{.Link .Sort .Prev}}">Zurück</a>{{end}}{{if .Next}}<a rel="next" href="{{.Link .Sort .Next}}">Weitere anzeigen</a>{{end}}</p>{{end}}
+<form method="post" action="/loeschen" id="bulk" hidden>
+  <input type="hidden" name="von" value="{{.Path}}"><input type="hidden" name="suche" value="{{.Find}}">
+  <strong role="status"></strong>
+  <button type="button" class="plain" id="all">Alle auswählen</button>
+  <button type="button" class="plain" id="end">Abbrechen</button>
+  <button type="button" class="act" id="get-many">{{template "icon" "download"}}Herunterladen</button>
+  <button type="button" class="act quiet" id="move-many">{{template "icon" "move"}}Verschieben</button>
+  <button class="act quiet danger-text">{{template "icon" "trash"}}In den Papierkorb</button>
+</form>
+{{else if .Find}}<div class="nothing">{{template "icon" "folder"}}<p>Nichts gefunden.<br>Schreib weniger oder nur einen Teil des Namens.</p></div>
+{{else if not .Tiles}}<div class="nothing">{{template "icon" "folder"}}<p>Hier ist noch nichts.<br>Zieh Dateien auf diese Seite oder tippe auf „Hochladen“.</p></div>
+{{end}}
+
+{{if eq .Path "."}}<p class="only-narrow"><a href="/papierkorb">Papierkorb</a></p>{{end}}
+<dialog id="folder-dialog" aria-labelledby="fd">
+  <form method="post" action="/ordner/neu">
+    <h2 id="fd">Neuer Ordner</h2>
+    <input type="hidden" name="pfad" value="{{.Path}}">
+    <label>Name <input name="name" required maxlength="100" autocomplete="off"></label>
+    <div class="buttons"><button>Ordner anlegen</button><button type="button" class="plain" data-close>Abbrechen</button></div>
+  </form>
+</dialog>
+<dialog id="edit-dialog" aria-labelledby="ed">
+  <header><h2 id="ed"></h2><button type="button" class="more" data-close aria-label="Schließen">{{template "icon" "close"}}</button></header>
+  <div class="menu" data-view="start">
+    <a id="get">{{template "icon" "download"}}<span></span></a>
+    <button type="button" data-open="name">{{template "icon" "pencil"}}Umbenennen</button>
+    <button type="button" id="move-one">{{template "icon" "move"}}Verschieben</button>
+    <button type="button" data-open="look">{{template "icon" "palette"}}Symbol und Farbe</button>
+    <button type="button" data-open="tv">{{template "icon" "tv"}}Am Fernseher<small></small></button>
+    <form method="post" action="/speicher" id="eject">
+      <input type="hidden" name="pfad"><input type="hidden" name="name">
+      <button name="aktion" value="trennen">{{template "icon" "usb"}}Sicher entfernen</button>
+    </form>
+    <form method="post" action="/loeschen" id="remove">
+      <input type="hidden" name="pfad"><input type="hidden" name="von" value="{{.Path}}"><input type="hidden" name="suche" value="{{.Find}}">
+      <button class="danger-text">{{template "icon" "trash"}}In den Papierkorb</button>
+    </form>
+    <p class="muted" id="locked" hidden>Freigegeben. Umbenennen, verschieben und löschen geht erst, wenn unter <a href="/freigaben">Freigaben</a> niemand mehr Zugriff hat.</p>
+  </div>
+  <form method="post" action="/umbenennen" data-view="name" hidden>
+    <input type="hidden" name="pfad"><input type="hidden" name="von" value="{{.Path}}"><input type="hidden" name="suche" value="{{.Find}}">
+    <label>Neuer Name <input name="name" required maxlength="200" autocomplete="off"></label>
+    <div class="buttons"><button>Umbenennen</button><button type="button" class="plain" data-open="start">Zurück</button></div>
+  </form>
+  <form method="post" action="/fernseher" id="tv" data-view="tv" hidden>
+    <input type="hidden" name="pfad"><input type="hidden" name="an">
+    <p></p>
+    <div class="buttons"><button></button><button type="button" class="plain" data-open="start">Zurück</button></div>
+  </form>
+  <form method="post" action="/ordner/aussehen" id="look" data-view="look" hidden>
+    <input type="hidden" name="pfad">
+    <fieldset><legend>Symbol</legend><div class="picker">
+      <label title="Automatisch"><input type="radio" name="symbol" value="" aria-label="Automatisch"><span>Auto</span></label>
+      {{range symbole}}<label title="{{.Name}}"><input type="radio" name="symbol" value="{{.ID}}" aria-label="{{.Name}}"><span>{{template "icon" .ID}}</span></label>{{end}}
+    </div></fieldset>
+    <fieldset><legend>Farbe</legend><div class="picker colors">
+      <label title="Automatisch"><input type="radio" name="farbe" value="" aria-label="Automatisch"><span>Auto</span></label>
+      {{range farben}}<label title="{{.Name}}"><input type="radio" name="farbe" value="{{.ID}}" aria-label="{{.Name}}"><span class="c-{{.ID}}"></span></label>{{end}}
+    </div></fieldset>
+    <div class="buttons"><button>Speichern</button><button type="button" class="plain" data-open="start">Zurück</button></div>
+  </form>
+</dialog>
+<dialog id="move-dialog" aria-labelledby="mt">
+  <form method="post" action="/verschieben" id="move">
+    <h2 id="mt"></h2>
+    <input type="hidden" name="ziel"><input type="hidden" name="von" value="{{.Path}}"><input type="hidden" name="suche" value="{{.Find}}">
+    <div id="pick"></div>
+    <label>Neuer Ordner darin (wenn du willst) <input name="neu" maxlength="100" autocomplete="off"></label>
+    <div class="buttons"><button id="go" disabled>Verschieben</button><button type="button" class="plain" data-close>Abbrechen</button></div>
+  </form>
+</dialog>
+<script src="/static/files.js" defer></script>
+{{end}}{{end}}
+{{define "store"}}
+{{if .Away}}<div class="title"><h1>{{.Name}}</h1></div>
+<div class="nothing">{{template "icon" "usb"}}<p>{{.Text}}.<br>{{if eq .Text "Nicht lesbar"}}Prüfe die Platte am PC auf Fehler.{{else if .Plugged}}Die Platte steckt noch.{{else}}Steck die externe Platte ein, dann erscheint der Inhalt von selbst.{{end}}</p>
+  {{if .Plugged}}<form method="post" action="/speicher"><input type="hidden" name="name" value="{{.Name}}"><button name="aktion" value="verbinden">Wieder verbinden</button></form>{{end}}
+  <button type="button" class="plain" popovertarget="vergessen">Nicht mehr als Speicher verwenden</button>
+</div>
+{{end}}
+<div popover id="vergessen" class="sheet" role="dialog" aria-labelledby="t-vergessen">
+  <form method="post" action="/speicher">
+    <h2 id="t-vergessen">„{{.Name}}“ nicht mehr verwenden?</h2>
+    <p>Der Ordner verschwindet vom NAS, aus den Freigaben und vom Fernseher. Die Dateien auf der Platte bleiben.</p>
+    <input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="sicher" value="ja">
+    <div class="buttons"><button name="aktion" value="vergessen" class="danger">Nicht mehr verwenden</button><button type="button" class="plain" popovertarget="vergessen">Abbrechen</button></div>
+  </form>
+</div>
+{{end}}
+
+{{define "select"}}<button type="button" class="plain" id="select" aria-pressed="false">{{template "icon" "select"}}Auswählen</button>{{end}}
+
+{{define "pick"}}<div id="pick" data-path="{{.Path}}" data-name="{{.Name}}">
+  <div class="path">{{if ne .Path "."}}<button type="button" class="plain" data-go=".">Alle Dateien</button><span aria-hidden="true">/</span>{{range .Crumbs}}<button type="button" class="plain" data-go="{{.Path}}">{{.Name}}</button><span aria-hidden="true">/</span>{{end}}{{end}}<strong tabindex="-1">{{.Name}}</strong></div>
+  <div class="places">{{range .Dirs}}<button type="button" class="plain" data-go="{{.Path}}">{{template "look" .Look}}<span>{{.Name}}</span>{{if .USB}}{{template "usb-mark" .Away}}{{end}}</button>{{else}}<p class="muted">Keine Ordner darin.</p>{{end}}</div>
+  {{if .Free}}<p class="muted">Externe USB-Platte: {{.Free}} frei, nicht gespiegelt.</p>{{end}}
+</div>{{end}}
+
+{{define "more"}}<button class="more" aria-label="{{.Name}} bearbeiten" data-path="{{.Path}}" data-name="{{.Name}}" {{if .USB}}data-usb {{end}}{{if .Dir}}data-folder data-tv="{{.TV}}" data-symbol="{{.Own.Icon}}" data-farbe="{{.Own.Color}}"{{end}} {{if .Shared}}data-locked{{end}}>{{template "icon" "more"}}</button>{{end}}

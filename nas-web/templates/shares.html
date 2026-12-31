@@ -1,0 +1,93 @@
+{{define "content"}}
+<p class="lead">Hier legst du fest, wer am PC, Tablet oder Handy welche Ordner sieht. Alle anderen Ordner bleiben für die Person unsichtbar.</p>
+
+{{range .People}}
+<details class="card person" id="person-{{.Name}}">
+  <summary><span class="sees"><strong>{{.Name}}</strong>
+    {{if .Write}}<span>Darf ändern: {{.Write}}</span>{{end}}
+    {{if .Read}}<span>Darf ansehen: {{.Read}}</span>{{end}}
+    {{if not .SeesSomething}}<span>Sieht noch keinen Ordner</span>{{end}}
+  </span></summary>
+  <div class="inside">
+  {{if .Folders}}
+  <form method="post" action="/freigaben/rechte" class="rights">
+    <input type="hidden" name="name" value="{{.Name}}">
+    {{range .Folders}}{{if ne .Right "nichts"}}{{template "right" .}}{{end}}{{end}}
+    {{if .Rest}}<details{{if not .SeesSomething}} open{{end}}><summary>{{if .SeesSomething}}Weitere Ordner freigeben{{else}}Ordner freigeben{{end}}<span class="now">{{.Rest}}</span></summary>
+      <div class="rights">{{range .Folders}}{{if eq .Right "nichts"}}{{template "right" .}}{{end}}{{end}}</div>
+    </details>{{end}}
+    <div class="buttons"><button>Rechte speichern</button><span class="unsaved" role="status" hidden>Noch nicht gespeichert</span></div>
+  </form>
+  {{end}}
+  <details><summary>So öffnet {{.Name}} die Ordner</summary>
+    <dl class="how">
+      <div><dt>Windows</dt><dd>Im Explorer oben in die Adresszeile <code>\\{{$.Host}}</code></dd></div>
+      <div><dt>iPad, iPhone</dt><dd>App „Dateien“, „…“, „Mit Server verbinden“, dann <code>smb://{{$.Host}}.local</code></dd></div>
+      <div><dt>Klappt nicht?</dt><dd>Statt des Namens die Adresse nehmen: <code>{{$.IP}}</code></dd></div>
+      <div><dt>Anmelden mit</dt><dd><code>{{.Name}}</code> und dem Passwort dieser Person</dd></div>
+    </dl>
+  </details>
+  <details><summary>Passwort von {{.Name}} ändern</summary>
+    <form method="post" action="/benutzer/passwort">
+      <input type="hidden" name="name" value="{{.Name}}">
+      <label>Neues Passwort (mindestens 8 Zeichen) <input type="password" name="passwort" required minlength="8" autocomplete="new-password"></label>
+      <button class="quiet">Passwort speichern</button>
+    </form>
+  </details>
+  <details><summary>{{.Name}} löschen</summary>
+    <form method="post" action="/benutzer/loeschen">
+      <p>{{.Name}} kommt danach nicht mehr auf das NAS. Die Ordner und Dateien bleiben.</p>
+      <input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="sicher" value="ja">
+      <button class="quiet danger-text">Benutzer löschen</button>
+    </form>
+  </details>
+</div>
+</details>
+{{else}}<p class="card">Noch niemand hat Zugriff. Leg unten die erste Person an.</p>{{end}}
+
+{{if .People}}<p class="muted hint">„Ändern“ heißt auch löschen. Gelöschtes kannst du im <a href="/papierkorb">Papierkorb</a> zurückholen, Überschriebenes nicht.</p>{{end}}
+{{if .Unfit}}<p class="muted hint">Diese Ordner lassen sich mit ihrem Namen nicht freigeben: {{range $i, $f := .Unfit}}{{if $i}}, {{end}}{{$f}}{{end}}. Benenne sie um.</p>{{end}}
+
+<div class="card settings">
+<details id="neu"{{if not .People}} open{{end}}>
+  <summary>{{template "icon" "plus"}}<span class="what">Neue Person</span><span class="now"></span></summary>
+  <form method="post" action="/benutzer/neu">
+    <label>Name <input name="name" required maxlength="31" autocomplete="off"></label>
+    <label>Passwort (mindestens 8 Zeichen) <input type="password" name="passwort" required minlength="8" autocomplete="new-password"></label>
+    <label class="check"><input type="checkbox" name="ordner" value="ja" checked> Eigenen Ordner mit diesem Namen anlegen</label>
+    <button>Person anlegen</button>
+  </form>
+</details>
+<details id="fernseher">
+  <summary>{{template "icon" "tv"}}<span class="what">Fernseher</span><span class="now">{{if .TV}}{{len .TV}} Ordner{{else}}Kein Ordner{{end}}</span></summary>
+  <div class="pad">
+  {{range .TV}}<div class="row"><span>{{.Path}}{{if .Away}}<small>Externe Platte nicht angeschlossen</small>{{else if .Gone}}<small class="alarm">Ordner nicht mehr da</small>{{end}}</span>
+    <form method="post" action="/fernseher"><input type="hidden" name="pfad" value="{{.Path}}"><input type="hidden" name="an" value="nein"><input type="hidden" name="von" value="freigaben"><button class="quiet" aria-label="{{.Path}} nicht mehr zeigen">Nicht mehr zeigen</button></form></div>
+  {{end}}
+  <p class="muted">{{if .TV}}Alle im Heimnetz sehen die Bilder und Videos darin ohne Passwort. {{end}}Einschalten: unter „Alle Dateien“ beim Ordner auf „…“ tippen, dann „Am Fernseher“. Am Samsung oder LG erscheint „NAS“ bei den Quellen.</p>
+  </div>
+</details>
+<details>
+  <summary>{{template "icon" "info"}}<span class="what">Im Netzwerk</span><span class="now">\\{{.Host}}</span></summary>
+  <div class="pad">
+  <dl class="how">
+    <div><dt>Name</dt><dd><code>{{.Host}}</code></dd></div>
+    <div><dt>Adresse</dt><dd><code>{{if .IP}}{{.IP}}{{else}}unbekannt{{end}}</code></dd></div>
+    <div><dt>Windows, „Netzwerk“</dt><dd>{{if .Windows}}NAS erscheint von selbst{{else}}<span class="alarm">NAS erscheint nicht von selbst</span>, <code>\\{{.Host}}</code> eintippen{{end}}</dd></div>
+    <div><dt>Mac, iPad, iPhone</dt><dd>{{if .Apple}}Name <code>{{.Host}}.local</code> ist bekannt{{else}}<span class="alarm">Name ist nicht bekannt</span>, Adresse eintippen{{end}}</dd></div>
+  </dl>
+  <p class="muted">Den Namen des NAS sieht jeder im Heimnetz. Ordner sieht nur, wer sich mit Name und Passwort anmeldet, und nur die eigenen.</p>
+  </div>
+</details>
+</div>
+<script src="/static/rights.js" defer></script>
+{{end}}
+
+{{define "right"}}<fieldset>
+      <legend>{{template "look" .Look}}<span>{{.Name}}{{if .Net}}<small>Im Netzwerk: {{.Net}}</small>{{end}}{{if .Away}}<small>Nicht angeschlossen</small>{{end}}</span>{{if .USB}}{{template "usb-mark" .Away}}{{end}}</legend>
+      <div class="choices three">
+        <label><input type="radio" name="ordner:{{.Name}}" value="nichts" {{if eq .Right "nichts"}}checked{{end}}><span>Kein Zugriff</span></label>
+        <label><input type="radio" name="ordner:{{.Name}}" value="ansehen" {{if eq .Right "ansehen"}}checked{{end}}><span>Ansehen</span></label>
+        <label><input type="radio" name="ordner:{{.Name}}" value="aendern" {{if eq .Right "aendern"}}checked{{end}}><span>Ändern</span></label>
+      </div>
+    </fieldset>{{end}}

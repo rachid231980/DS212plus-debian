@@ -1,0 +1,33 @@
+{{define "content"}}
+{{if .Total}}
+<ul class="entries">
+  {{range .Items}}
+  <li class="file">
+    <div>{{if .Dir}}{{template "icon" "folder"}}{{else}}{{template "icon" "file"}}{{end}}<span class="name">{{.Name}}{{with .More}} und {{.}} weitere{{end}}</span><small>aus {{if eq .From "."}}Alle Dateien{{else}}{{.From}}{{end}} · {{.Date}}</small></div>
+    <form method="post" action="/papierkorb/zurueck"><input type="hidden" name="id" value="{{.ID}}"><button class="quiet" aria-label="{{.Name}}{{with .More}} und {{.}} weitere{{end}} wiederherstellen">Wiederherstellen</button></form>
+    {{if .More}}<details><summary>Einzeln wiederherstellen</summary><form method="post" action="/papierkorb/zurueck" class="singles"><input type="hidden" name="id" value="{{.ID}}">{{range .Names}}<button name="name" value="{{.}}" class="quiet">{{.}}</button>{{end}}</form></details>{{end}}
+  </li>
+  {{end}}
+</ul>
+{{if .Old}}<p class="muted hint">Ältere Einträge, die hier nicht gezeigt werden: {{.Old}}.</p>{{end}}
+{{else}}<div class="nothing">{{template "icon" "trash"}}<p>Der Papierkorb ist leer.<br>Hier landet, was du hier oder im Netzlaufwerk löschst.</p></div>{{end}}
+<div class="card settings">
+<details>
+  <summary>{{template "icon" "moon"}}<span class="what">Von selbst löschen</span><span class="now">{{if .Days}}Nach {{.Days}} Tagen{{else}}Nie{{end}}</span></summary>
+  <form method="post" action="/papierkorb/frist" class="rights">
+    <p>So lange bleibt Gelöschtes im Papierkorb. Danach ist es endgültig weg.</p>
+    <div class="choices" role="group" aria-label="Endgültig löschen nach">{{$now := .Days}}{{range .Times}}<label><input type="radio" name="tage" value="{{.}}" {{if eq . $now}}checked{{end}}><span>{{if .}}{{.}} Tagen{{else}}Nie{{end}}</span></label>{{end}}</div>
+    <div class="buttons"><button>Speichern</button><span class="unsaved" role="status" hidden>Noch nicht gespeichert</span></div>
+  </form>
+</details>
+{{if .Total}}<details>
+  <summary>{{template "icon" "trash"}}<span class="what">Papierkorb leeren</span><span class="now">{{.Total}} {{if eq .Total 1}}Eintrag{{else}}Einträge{{end}}</span></summary>
+  <form method="post" action="/papierkorb/leeren">
+    <p>{{.Total}} {{if eq .Total 1}}Eintrag wird{{else}}Einträge werden{{end}} endgültig gelöscht. Das lässt sich nicht rückgängig machen.</p>
+    <input type="hidden" name="sicher" value="ja">
+    <button class="danger">Endgültig löschen</button>
+  </form>
+</details>{{end}}
+</div>
+<script src="/static/rights.js" defer></script>
+{{end}}

@@ -1,0 +1,21 @@
+# Baut sich jeder selbst
+nas-web/nas-web-arm*
+nas-web/demo/
+*.exe
+*.uImage
+*.img
+debian-start/
+uboot/*.tar.gz
+uboot/stufe2.config
+
+# Enthält Seriennummer, Netzwerkadresse oder Schlüssel: nie hochladen
+seriell-log/
+flash-sicherung/
+spi_flash*
+*.log
+*.dss
+authorized_keys
+id_*
+*.pem
+stick/mac
+platten/nicht-loeschen

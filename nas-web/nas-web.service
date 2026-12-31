@@ -1,0 +1,15 @@
+[Unit]
+Description=NAS-Weboberflaeche
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/nas
+
+[Service]
+ExecStart=/usr/local/bin/nas-web
+Restart=on-failure
+# Laeuft als root: Benutzer anlegen, SMART lesen und Ausschalten brauchen das.
+PrivateTmp=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

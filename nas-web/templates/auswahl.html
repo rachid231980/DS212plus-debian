@@ -1,0 +1,22 @@
+{{define "content"}}
+<div class="title">
+  <div class="path">{{if ne .Path "."}}<a href="/usb/auswahl?stick={{.Key}}">{{.Device}}</a><span aria-hidden="true">/</span>{{range .Crumbs}}<a href="/usb/auswahl?stick={{$.Key}}&amp;pfad={{.Path}}">{{.Name}}</a><span aria-hidden="true">/</span>{{end}}{{end}}<h1>{{.Name}}</h1></div>
+  <div class="info"><span>Kreuze an, was auf das NAS soll. Es landet in „{{.Target}}“, auf dem Gerät ändert sich nichts.</span></div>
+</div>
+{{if .Entries}}<form method="post" action="/usb" id="choose">
+  <input type="hidden" name="stick" value="{{.Key}}"><input type="hidden" name="von" value="{{.Path}}">
+  <ul class="choose">
+    {{range .Entries}}<li><label class="tick"><input type="checkbox" name="pfad" value="{{.Path}}" aria-label="{{.Name}} auswählen" autocomplete="off"></label>{{if .Dir}}<a class="item" href="/usb/auswahl?stick={{$.Key}}&amp;pfad={{.Path}}">{{template "icon" "folder"}}<span>{{.Name}}</span><small>Öffnen</small></a>{{else}}<span class="item">{{template "icon" .Icon}}<span>{{.Name}}</span><small>{{size .Size}}</small></span>{{end}}</li>
+    {{end}}
+  </ul>
+  {{if .Cut}}<p class="muted hint">Hier werden nur die ersten 500 Einträge gezeigt. Willst du alles, kreuze eine Ebene höher den ganzen Ordner an.</p>{{end}}
+  <div class="bar">
+    <strong role="status"></strong>
+    <button type="button" class="plain" id="all" hidden>Alle auswählen</button>
+    <a class="button quiet" href="/dateien">Abbrechen</a>
+    <button name="aktion" value="auswahl" class="act">Auswahl kopieren</button>
+  </div>
+</form>
+{{else}}<div class="nothing">{{template "icon" "folder"}}<p>In diesem Ordner ist nichts, was kopiert werden kann.</p></div>{{end}}
+<script src="/static/auswahl.js" defer></script>
+{{end}}

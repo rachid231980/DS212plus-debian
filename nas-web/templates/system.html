@@ -1,0 +1,132 @@
+{{define "content"}}
+<h2 class="group">Deine Daten schützen</h2>
+<div class="card settings">
+  <details name="system" id="sicherung">
+    <summary>{{template "icon" "shield"}}<span class="what">Sicherung</span><span class="now{{if .Backup.Late}} alarm{{end}}">{{.Backup.Now}}</span></summary>
+    {{range .Backup.Disks}}<form method="post" action="/sicherung" class="row"><span>{{.Name}}<small>{{.Text}}</small></span><button class="quiet" name="vergessen" value="{{.UUID}}" aria-label="{{.Name}} nicht mehr für die Sicherung verwenden">Nicht mehr verwenden</button></form>{{end}}
+    <p class="pad">{{if .Backup.Disks}}Zum Sichern die Platte hinten anstecken, der Rest geht von selbst. Zieh sie danach wieder ab, dann kommt auch kein Schädling an sie heran.{{else}}Der Spiegel schützt nur, wenn eine Platte ausfällt. Gegen Löschen, Diebstahl und Schädlinge hilft eine zweite Kopie auf einer USB-Platte. Steck eine an und wähle auf ihrer Karte „…“, dann „Für die Sicherung verwenden“.{{end}}</p>
+    <form method="post" action="/sicherung" class="rights">
+      <fieldset><legend>Diese Ordner sichern</legend><div class="checks">{{range .Backup.Dirs}}<label class="check"><input type="checkbox" name="ordner" value="{{.Name}}" {{if .On}}checked{{end}}> {{.Name}}</label>{{end}}</div></fieldset>
+      <div class="buttons"><button>Speichern</button><span class="unsaved" role="status" hidden>Noch nicht gespeichert</span></div>
+    </form>
+  </details>
+  <details name="system" id="pruefung">
+    <summary>{{template "icon" "check"}}<span class="what">Dateien prüfen</span><span class="now{{if or .Checking.Bad .Checking.Unread}} alarm{{end}}">{{.Checking.Now}}</span></summary>
+    <form method="post" action="/pruefung">
+      {{if .Checking.Bad}}<p class="alarm">Diese Dateien haben sich von selbst verändert:</p>
+      <ul class="bad">{{range .Checking.Bad}}<li>{{.}}</li>{{end}}</ul>
+      <p>Steck die Sicherungsplatte an und wähle „Dateien zurückholen“. Ersetze damit die beschädigten und hake sie dann hier ab.</p>{{end}}
+      {{if .Checking.Unread}}<p class="alarm">Diese Dateien ließen sich nicht lesen:</p>
+      <ul class="bad">{{range .Checking.Unread}}<li>{{.}}</li>{{end}}</ul>
+      <p>Das heißt noch nicht, dass sie kaputt sind. Das NAS versucht es nächste Nacht noch einmal. Ersetze oder lösche bis dahin nichts.</p>{{end}}
+      {{if .Checking.Running}}<progress max="100" {{if ge .Checking.Percent 0}}value="{{.Checking.Percent}}"{{end}} aria-label="Geprüft"></progress><p>{{.Checking.Text}}</p>
+      {{else}}<p>{{.Checking.Text}}{{.Checking.Mirrored}}{{if .Checking.Failed}} <span class="alarm">Problem: {{.Checking.Failed}}.</span>{{end}}</p>
+      <p class="muted">Einmal im Monat nachts vergleicht das NAS beide Platten und liest jede Datei. So fällt auf, wenn eine mit den Jahren kaputtgeht.</p>{{end}}
+      <div class="buttons">{{if .Checking.Running}}<button name="aktion" value="stopp" class="quiet">Anhalten</button>{{else}}<button name="aktion" value="pruefen"{{if .Checking.Bad}} class="quiet"{{end}}>Jetzt prüfen</button>{{if .Checking.Bad}}<button name="aktion" value="erledigt">Ersetzt, abhaken</button>{{end}}{{end}}</div>
+    </form>
+  </details>
+</div>
+<h2 class="group">Gerät</h2>
+<div class="card settings">
+  <details name="system">
+    <summary>{{template "icon" "moon"}}<span class="what">Strom sparen</span><span class="now">{{if .Spindown}}Nach {{.Spindown}} Min.{{else}}Aus{{end}}</span></summary>
+    <form method="post" action="/einstellungen" class="rights">
+      <fieldset>
+        <legend>Platten schlafen nach</legend>
+        <div class="choices">{{$now := .Spindown}}{{range .Times}}<label><input type="radio" name="ruhe" value="{{.}}" {{if eq . $now}}checked{{end}}><span>{{if .}}{{.}} Min.{{else}}Nie{{end}}</span></label>{{end}}</div>
+      </fieldset>
+      <label class="row"><span>Über das Netzwerk einschalten<small>Wake-on-LAN{{with .Net.MAC}}, Adresse {{.}}{{end}}</small></span>
+        <input type="checkbox" role="switch" name="wol" value="ja" {{if .WOL}}checked{{end}}></label>
+      <div class="buttons"><button>Speichern</button><span class="unsaved" role="status" hidden>Noch nicht gespeichert</span></div>
+    </form>
+  </details>
+
+  <details name="system" id="luefter" {{if .AskFan}}open{{end}}>
+    <summary>{{template "icon" "fan"}}<span class="what">Lüfter</span>{{if not .Fan}}<span class="now alarm">Nicht gefunden</span>{{else if .AskFan}}<span class="now">Hast du es gehört?</span>{{else if eq .FanResult "ja"}}<span class="now">Test bestanden</span>{{else if eq .FanResult "nein"}}<span class="now alarm">Reagiert nicht</span>{{else}}<span class="now">Noch nicht getestet</span>{{end}}</summary>
+    {{if .AskFan}}
+    <form method="post" action="/luefter/antwort">
+      <p>Der Lüfter dreht jetzt 8 Sekunden voll, dann 8 Sekunden leise. Hörst du den Unterschied?</p>
+      <div class="buttons"><button name="antwort" value="ja">Ja, deutlich</button><button name="antwort" value="nein" class="quiet">Nein, immer gleich</button></div>
+    </form>
+    {{else if .Fan}}
+    <form method="post" action="/luefter/test">
+      {{if eq .FanResult "nein"}}<p class="alarm">Lass das NAS nicht unbeaufsichtigt laufen.</p>{{end}}
+      <p>Stell dich neben das NAS und hör 16 Sekunden zu.{{if .FanDate}} Letzter Test: {{.FanDate}}.{{end}}</p>
+      <div class="buttons"><button>Test starten</button></div>
+    </form>
+    {{else}}<p class="pad">Ohne Lüfter werden die Platten zu warm. Schalte das NAS aus und prüfe den Lüfter.</p>{{end}}
+  </details>
+
+  <details name="system" id="usb-kopie">
+    <summary>{{template "icon" "usb"}}<span class="what">USB-Stick kopieren</span><span class="now">{{if .USBOff}}Nur auf Klick{{else}}Automatisch{{end}}</span></summary>
+    <form method="post" action="/usb/automatik" class="rights">
+      <label class="row"><span>Beim Einstecken sofort kopieren<small>Nach „Import“ und dem Datum. Auf dem Stick wird nichts geändert. Platten ab 200 GB fragen immer.</small></span>
+        <input type="checkbox" role="switch" name="auto" value="ja" {{if not .USBOff}}checked{{end}}></label>
+      <div class="buttons"><button>Speichern</button><span class="unsaved" role="status" hidden>Noch nicht gespeichert</span></div>
+    </form>
+    {{range .USBSkip}}<form method="post" action="/usb/automatik" class="row"><span>{{.Name}}<small>Wird nicht beachtet</small></span><button class="quiet" name="wieder" value="{{.UUID}}">Wieder beachten</button></form>{{end}}
+  </details>
+
+</div>
+<h2 class="group">Zugang und Info</h2>
+<div class="card settings">
+  <details name="system" id="homeassistant">
+    <summary>{{template "icon" "home"}}<span class="what">Home Assistant</span><span class="now">{{if not .HAKey}}Nicht verbunden{{else if .HASeen}}Verbunden{{else}}Wartet auf erste Abfrage{{end}}</span></summary>
+    <form method="post" action="/homeassistant">
+      <p>{{if .HASeen}}Letzte Abfrage am {{.HASeen}} Uhr. {{end}}{{if .HAKey}}Verbindest du neu, gilt der bisherige Schlüssel nicht mehr.{{else}}Zeigt Temperatur und Speicher in Home Assistant und meldet Probleme aufs Handy.{{end}}</p>
+      <label>Name deines Handys in Home Assistant (freiwillig) <input name="handy" maxlength="60" autocomplete="off" placeholder="iPhone von Max"></label>
+      <div class="buttons"><button>{{if .HAKey}}Neu verbinden{{else}}Verbinden{{end}}</button>{{if .HAKey}}<button type="button" class="quiet danger-text" popovertarget="ask-ha">Trennen</button>{{end}}</div>
+    </form>
+  </details>
+
+  <details name="system" id="passwort">
+    <summary>{{template "icon" "key"}}<span class="what">Dein Passwort</span><span class="now">Ändern</span></summary>
+    <form method="post" action="/passwort">
+      <label>Bisheriges Passwort <input type="password" name="alt" required autocomplete="current-password"></label>
+      <label>Neues Passwort (mindestens 10 Zeichen) <input type="password" name="neu" required minlength="10" autocomplete="new-password"></label>
+      <p class="muted">Danach sind alle anderen Geräte abgemeldet.</p>
+      <div class="buttons"><button>Passwort speichern</button></div>
+    </form>
+  </details>
+
+  <details name="system">
+    <summary>{{template "icon" "info"}}<span class="what">Über das NAS</span><span class="now">{{.Net.IP}}</span></summary>
+    <dl>
+      {{range .Facts}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}
+      {{if .Net.Name}}<div><dt>Netzwerk</dt><dd>{{if .Net.IP}}{{.Net.IP}}{{else}}keine Adresse{{end}}</dd></div>{{end}}
+      <div><dt>Schaltet sich ab</dt><dd>ab {{.CritTemp}} °C</dd></div>
+    </dl>
+  </details>
+</div>
+
+<div class="buttons power">
+  <button class="quiet" popovertarget="ask-reboot">Neu starten</button>
+  <button class="quiet danger-text" popovertarget="ask-off">Herunterfahren</button>
+</div>
+
+<div popover id="ask-ha" class="sheet" role="dialog" aria-labelledby="t-ha">
+  <form method="post" action="/homeassistant/entfernen">
+    <h2 id="t-ha">Home Assistant trennen?</h2>
+    <p>Home Assistant bekommt danach keine Werte und schickt keine Meldungen zu Problemen mehr.</p>
+    <input type="hidden" name="sicher" value="ja">
+    <div class="buttons"><button class="danger">Trennen</button><button type="button" class="plain" popovertarget="ask-ha">Abbrechen</button></div>
+  </form>
+</div>
+<div popover id="ask-reboot" class="sheet" role="dialog" aria-labelledby="t-reboot">
+  <form method="post" action="/system">
+    <h2 id="t-reboot">Jetzt neu starten?</h2>
+    <p>Das NAS ist danach ein paar Minuten nicht erreichbar.</p>
+    <input type="hidden" name="aktion" value="reboot"><input type="hidden" name="sicher" value="ja">
+    <div class="buttons"><button>Neu starten</button><button type="button" class="plain" popovertarget="ask-reboot">Abbrechen</button></div>
+  </form>
+</div>
+<div popover id="ask-off" class="sheet" role="dialog" aria-labelledby="t-off">
+  <form method="post" action="/system">
+    <h2 id="t-off">Jetzt herunterfahren?</h2>
+    <p>Einschalten geht danach mit dem Knopf am Gerät{{if .WOL}} oder über das Netzwerk{{end}}.</p>
+    <input type="hidden" name="aktion" value="poweroff"><input type="hidden" name="sicher" value="ja">
+    <div class="buttons"><button class="danger">Herunterfahren</button><button type="button" class="plain" popovertarget="ask-off">Abbrechen</button></div>
+  </form>
+</div>
+<script src="/static/rights.js" defer></script>
+{{end}}

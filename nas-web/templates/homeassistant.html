@@ -1,0 +1,17 @@
+{{define "content"}}
+<p class="note ok" role="status">Der Zugang ist erstellt. Der Schlüssel im Text unten erscheint nur dieses eine Mal.</p>
+<section class="card">
+  <h2>So verbindest du Home Assistant</h2>
+  <ol class="steps">
+    <li>Kopiere den ganzen Text.</li>
+    <li>Füge ihn in Home Assistant unten in die Datei <code>configuration.yaml</code> ein.</li>
+    <li>Prüfe, ob <code>{{.Phone}}</code> dein Handy ist. Den richtigen Namen findest du in Home Assistant unter „Entwicklerwerkzeuge“, „Aktionen“, wenn du <code>notify</code> eintippst.</li>
+    <li>Starte Home Assistant neu.</li>
+  </ol>
+  <div class="buttons"><button type="button" id="copy">{{template "icon" "file"}}Text kopieren</button><span id="copied" role="status"></span></div>
+  <pre id="config" tabindex="0" aria-label="Text für configuration.yaml">{{.Config}}</pre>
+</section>
+<p class="muted hint">Der Schlüssel kann nur Messwerte lesen. Deine Dateien und Einstellungen erreicht er nicht.</p>
+<p><a class="button quiet" href="/system">Fertig</a></p>
+<script src="/static/copy.js" defer></script>
+{{end}}

@@ -1,0 +1,12 @@
+if TARGET_DS212P
+
+config SYS_BOARD
+	default "ds212p"
+
+config SYS_VENDOR
+	default "Synology"
+
+config SYS_CONFIG_NAME
+	default "ds212p"
+
+endif

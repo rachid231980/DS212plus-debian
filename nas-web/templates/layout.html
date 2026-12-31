@@ -1,0 +1,83 @@
+{{define "icon"}}<svg aria-hidden="true"><use href="/static/icons.svg#{{.}}"/></svg>{{end}}{{define "look"}}<svg class="c-{{.Color}}" aria-hidden="true"><use href="/static/icons.svg#{{.Icon}}"/></svg>{{end}}{{define "usb-mark"}}<span class="mark" title="Externe USB-Platte{{if .}}, nicht angeschlossen{{end}}">{{template "icon" "usb"}}<span class="sr">USB</span></span>{{end}}{{define "usb-do"}}<form method="post" action="/usb"><input type="hidden" name="stick" value="{{.Key}}">{{end}}{{define "usb"}}<div id="usb">{{range .}}
+<section class="card usb {{.Phase}}" data-state="{{.Key}} {{.Phase}}">
+  <div class="usb-head">{{if eq .Phase "fertig"}}{{template "icon" "check"}}{{else if or (eq .Phase "fehler") (eq .Phase "fremd")}}{{template "icon" "alert"}}{{else if .Move}}{{template "icon" "move"}}{{else if .Save}}{{template "icon" "shield"}}{{else}}{{template "icon" "usb"}}{{end}}<div><h2 role="status">{{.Title}}</h2><p class="muted" data-live>{{.Text}}</p></div></div>
+  <div class="buttons">
+    {{if and .Save (or (eq .Phase "bereit") (not .Saving))}}{{template "usb-do" .}}<button name="aktion" value="sichern">Jetzt sichern</button></form>{{else if eq .Phase "bereit"}}{{if .Pick}}<a class="button" href="/usb/auswahl?stick={{.Key}}">Ordner auswählen</a>{{end}}{{template "usb-do" .}}<button name="aktion" value="kopieren"{{if .Pick}} class="quiet"{{end}}>Alles kopieren</button></form>{{end}}
+    {{if or (eq .Phase "laeuft") (eq .Phase "wartet")}}{{template "usb-do" .}}<button name="aktion" value="stopp" class="quiet">Anhalten</button></form>{{end}}
+    {{if and .Here (or (eq .Phase "gestoppt") (eq .Phase "fehler"))}}{{template "usb-do" .}}<button name="aktion" value="kopieren">{{if .Move}}Weiter verschieben{{else if .Saving}}Weiter sichern{{else}}Weiter kopieren{{end}}</button></form>{{end}}
+    {{if and .Target (ne .Phase "laeuft")}}<a class="button quiet" href="/dateien?pfad={{.Target}}">Ansehen</a>{{end}}
+    {{if and (ne .Phase "laeuft") (ne .Phase "wartet")}}<button type="button" class="more" popovertarget="mehr-{{.Key}}" aria-label="Mehr zu {{.Title}}">{{template "icon" "more"}}</button>
+    <div popover id="mehr-{{.Key}}" class="menu drop-menu">
+      {{if .Save}}{{if and .Saving (eq .Phase "fertig")}}{{template "usb-do" .}}<button name="aktion" value="sichern">{{template "icon" "shield"}}Nochmal sichern</button></form>{{end}}{{if .Pick}}<a href="/usb/auswahl?stick={{.Key}}&amp;pfad=NAS-Sicherung/Aktuell">{{template "icon" "download"}}Dateien zurückholen</a>{{end}}
+      {{else if and .Pick (ne .Phase "bereit")}}<a href="/usb/auswahl?stick={{.Key}}">{{template "icon" "select"}}Ordner auswählen</a>{{end}}
+      {{if .Again}}{{template "usb-do" .}}<button name="aktion" value="alles">{{template "icon" "upload"}}Nochmal kopieren</button></form>{{end}}
+      {{if .Store}}<button type="button" popovertarget="sicherung-{{.Key}}">{{template "icon" "shield"}}Für die Sicherung verwenden</button>
+      <button type="button" popovertarget="speicher-{{.Key}}">{{template "icon" "usb"}}Als Speicher verwenden</button>{{end}}
+      {{if and .CanSkip (ne .Phase "fertig") (ne .Phase "fremd")}}{{template "usb-do" .}}<button name="aktion" value="nie">{{template "icon" "alert"}}Nie von diesem Gerät kopieren</button></form>{{end}}
+      {{template "usb-do" .}}<button name="aktion" value="schliessen">{{template "icon" "close"}}Ausblenden</button></form>
+    </div>{{end}}
+  </div>
+  {{if eq .Phase "laeuft"}}<progress max="100" {{if ge .Percent 0}}value="{{.Percent}}"{{end}} aria-label="Kopiert" data-live></progress>
+  <p class="muted usb-file" data-live>{{.Detail}}</p>{{end}}
+  {{if .Store}}<div popover id="sicherung-{{.Key}}" class="sheet" role="dialog" aria-labelledby="stitel-{{.Key}}">
+    <form method="post" action="/usb">
+      <h2 id="stitel-{{.Key}}">Für die Sicherung verwenden</h2>
+      <p>Das NAS legt auf „{{.Name}}“ den Ordner „NAS-Sicherung“ an und kopiert deine Ordner hinein. Was sonst darauf liegt, bleibt unberührt.</p>
+      <p>Danach genügt Anstecken: Neues und Geändertes wird von selbst gesichert.</p>
+      <input type="hidden" name="stick" value="{{.Key}}">
+      <div class="buttons"><button name="aktion" value="sicherung">Sicherung starten</button><button type="button" class="plain" popovertarget="sicherung-{{.Key}}">Abbrechen</button></div>
+    </form>
+  </div>
+  <div popover id="speicher-{{.Key}}" class="sheet" role="dialog" aria-labelledby="titel-{{.Key}}">
+    <form method="post" action="/speicher">
+      <h2 id="titel-{{.Key}}">Als Speicher verwenden</h2>
+      <p>Die Platte wird ein eigener Ordner auf dem NAS. Was schon darauf ist, bleibt erhalten. Sie ist nicht gespiegelt: Wichtiges braucht eine zweite Kopie.</p>
+      <label>Name des Ordners <input name="name" required maxlength="60" autocomplete="off" value="{{.Store}}"></label>
+      <input type="hidden" name="stick" value="{{.Key}}">
+      <div class="buttons"><button name="aktion" value="verwenden">Einrichten</button><button type="button" class="plain" popovertarget="speicher-{{.Key}}">Abbrechen</button></div>
+    </form>
+  </div>{{end}}
+</section>{{end}}</div>{{end -}}
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · NAS</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+</head>
+<body class="page-{{.Page}}{{if and (eq .Page "files") (ne .Place ".")}} inside-folder{{end}}">
+{{if ne .Page "login"}}{{$place := .Place}}
+<aside>
+  <nav aria-label="Hauptmenü">
+    <a href="/dateien" {{if and (eq .Page "files") (eq .Place ".")}}aria-current="page"{{end}} {{if eq .Page "files"}}data-tab{{end}}>{{template "icon" "home"}}<span class="wide">Alle Dateien</span><span class="narrow">Dateien</span></a>
+    {{range .Places}}<a class="place{{if .Away}} away{{end}}" href="/dateien?pfad={{.Name}}" {{if eq .Name $place}}aria-current="page"{{end}}>{{template "look" .Look}}<span>{{.Name}}</span>{{if .USB}}{{template "usb-mark" .Away}}{{end}}</a>
+    {{end}}{{if .Rest}}<a class="place" href="/dateien">{{template "icon" "more"}}<span>{{.Rest}} weitere</span></a>
+    {{end}}<a class="place" href="/papierkorb" {{if eq .Page "trash"}}aria-current="page"{{end}}>{{template "icon" "trash"}}<span>Papierkorb</span></a>
+    <a class="first" href="/zentrale" {{if eq .Page "control"}}aria-current="page" data-tab{{end}}>{{template "icon" "gauge"}}<span class="wide">Kontrollzentrum</span><span class="narrow">Zentrale</span></a>
+    <a href="/freigaben" {{if eq .Page "shares"}}aria-current="page" data-tab{{end}}>{{template "icon" "share"}}<span>Freigaben</span></a>
+    <a href="/system" {{if eq .Page "system"}}aria-current="page" data-tab{{end}}>{{template "icon" "system"}}<span>System</span></a>
+  </nav>
+  <div class="foot">
+    <a class="status{{if .Status.Problems}} alarm{{end}}" id="status" href="/zentrale">
+      {{if not .Status.Ready}}<span>Messwerte werden gelesen …</span>
+      {{else if .Status.Problems}}{{template "icon" "alert"}}<span><strong>{{len .Status.Problems}} {{if eq (len .Status.Problems) 1}}Problem{{else}}Probleme{{end}}</strong><br>Im Kontrollzentrum ansehen</span>
+      {{else}}{{template "icon" "check"}}<span><strong>NAS in Ordnung</strong><br>{{size .Status.Free}} frei</span>{{end}}
+    </a>
+    <form method="post" action="/logout"><button class="plain">Abmelden</button></form>
+  </div>
+</aside>
+{{end}}
+<main>
+  {{if .Demo}}<div class="demo">Demo mit Beispieldaten{{if eq .Page "files"}} <form method="post" action="/usb"><button class="plain" name="aktion" value="demo">USB-Stick einstecken</button><button class="plain" name="aktion" value="demo-platte">USB-Platte einstecken</button></form>{{end}}{{if eq .Page "control"}} · <a href="/zentrale">Normal</a> <a href="/zentrale?stoerung">Störung</a>{{end}}</div>{{end}}
+  {{if .Msg}}<div class="note ok" role="status"><span>{{.Msg}}</span>{{if .Undo}}<form method="post" action="/papierkorb/zurueck"><input type="hidden" name="id" value="{{.Undo}}"><input type="hidden" name="hier" value="ja"><button class="quiet">Rückgängig</button></form>{{else if .MoveBack}}<form method="post" action="/verschieben/zurueck"><input type="hidden" name="id" value="{{.MoveBack}}"><button class="quiet">Rückgängig</button></form>{{end}}</div>{{end}}
+  {{if .Err}}<p class="note bad" role="alert">{{.Err}}</p>{{end}}
+  {{if and .Status.Problems (ne .Page "control")}}<a class="note bad" href="/zentrale">{{index .Status.Problems 0}}</a>{{end}}
+  {{if and (ne .Page "login") (ne .Page "auswahl")}}{{template "usb" .USB}}{{end}}
+  {{if and (ne .Page "files") (ne .Page "auswahl")}}<h1>{{.Title}}</h1>{{end}}
+  {{template "content" .D}}
+{{if and (ne .Page "login") (ne .Page "auswahl")}}<script src="/static/usb.js" defer></script>{{end}}
+</main>
+</body>
+</html>
